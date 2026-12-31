@@ -8,6 +8,7 @@
 - `/drpy.json?key=<ACCESS_KEY>` — 合并配置（全部站点，一份配置导入 Panda）
   Panda 移动端：设置 → 线路 → 管理 → 添加 → DRPY 线路 → 填远程地址
 - `/sites/<key>.js?key=<ACCESS_KEY>` — 单站 DRPY JS 脚本
+- 任意端点加 `&src=<URL编码后的 TVBox JSON 地址>` 可动态转换其他源，不填则用 `TVS_FAMILY_URL`
 - `/` — 说明页
 - `/health` — 健康检查
 

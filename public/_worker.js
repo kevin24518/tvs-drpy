@@ -7,6 +7,7 @@
 //
 // Endpoints:
 //   /drpy.json?key=...        combined DRPY config (all sites, one import)
+//   ...&src=<URL>             convert that TVBox JSON source instead of TVS_FAMILY_URL
 //   /sites/<key>.js?key=...   single-site DRPY script
 //   /                         info page
 //   /health                   health check
@@ -90,14 +91,20 @@ async function siteCategories(site) {
   ];
 }
 
-async function loadSites(env) {
-  if (!env.TVS_FAMILY_URL) throw new Error('TVS_FAMILY_URL not configured');
-  const family = await fetchJson(env.TVS_FAMILY_URL);
+async function loadSites(env, src) {
+  const source = src || env.TVS_FAMILY_URL;
+  if (!source) throw new Error('no source: pass ?src=<family.json URL> or set TVS_FAMILY_URL');
+  let parsed;
+  try { parsed = new URL(source); } catch { throw new Error('invalid src URL'); }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('src must be http(s)');
+  }
+  const family = await fetchJson(source);
   return (family.sites || []).filter(s => s.type === 1 && s.api);
 }
 
-async function buildConfig(env) {
-  const sites = await loadSites(env);
+async function buildConfig(env, src) {
+  const sites = await loadSites(env, src);
   const entries = await Promise.all(sites.map(async site => {
     const title = site.name.replace(/[^\w\u4e00-\u9fff ]/g, '').trim() || site.key;
     return {
@@ -139,13 +146,14 @@ export default {
     }
 
     try {
+      const src = url.searchParams.get('src') || undefined;
       if (url.pathname === '/drpy.json') {
-        return json(await buildConfig(env));
+        return json(await buildConfig(env, src));
       }
       const single = url.pathname.match(/^\/sites\/(.+)\.js$/);
       if (single) {
         const wanted = decodeURIComponent(single[1]);
-        const sites = await loadSites(env);
+        const sites = await loadSites(env, src);
         const site = sites.find(s => s.key === wanted ||
           s.name.replace(/[^\w\u4e00-\u9fff ]/g, '').trim() === wanted);
         if (!site) return json({ error: 'site not found' }, 404);
